@@ -307,10 +307,9 @@ b3. **Compute `N_2`:**
    Set the maximum value of `tau`:
    ```python
    tau_max = ...
-   ```
-   In the paper, we use `tau_max = 0.1`. The program returns the smallest `N_2` such that `epsilon_1 < epsilon/2`.
-
-    Finally, run **`expansions_error.py`**. The computed values are printed in the terminal and the Taylor-error plots are displayed.
+     ```
+In the paper, we use `tau_max = 0.1`. The program returns the smallest `N_2` such that `epsilon_1 < epsilon/2`.
+Finally, run **`expansions_error.py`**. The computed values are printed in the terminal and the Taylor-error plots are displayed.
 ---
 
 

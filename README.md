@@ -237,33 +237,80 @@ When generating Figure 18, the `plot_C_small_t(...)` calls can be commented out 
 
 ### Expansion Error Analysis
 
-Run the **`expansions_error.py`** script to analyze the error bounds and parameter ranges associated with the Taylor and asymptotic expansions described in the paper.
+Run **`expansions_error.py`** to compute the error parameters associated with the Taylor and asymptotic expansions described on pages 27 and 29 of the paper.
 
-The corresponding computations are available in the main function of the script and are divided into two parts.
+All parameters can be set at the end of the script, inside the
 
-#### Taylor Expansion Error Statistics
+```python
+if __name__ == "__main__":
+```
 
-The following options are available:
+block. The error tolerance used throughout the script is specified by
 
-1. Given `h`, `p`, and a prescribed error tolerance `epsilon`, the program computes a value of `t` such that the error of the Taylor expansion is at most `epsilon`, according to the error bound derived on page 27 of the paper.
+```python
+EPSILON = ...
+```
 
-2. Given `p` and `epsilon`, the program plots the value of `t` as a function of `h`.
+#### Taylor Expansion Error
 
-3. Given `t`, `p`, and a prescribed error tolerance `epsilon`, the program computes a value of `h` such that the error of the Taylor expansion is at most `epsilon`, according to the error bound derived on page 27 of the paper.
+Four computations are available:
 
-4. Given `p` and `epsilon`, the program plots the value of `h` as a function of `t`.
+1. **Compute `t` for given `h`, `p`, and `epsilon`:**  
+   Set
+   ```python
+   p = ...
+   h_a1 = ...
+   ```
+   The program returns the largest value of `t` such that the Taylor expansion error is at most `epsilon`.
 
-#### Asymptotic Expansion Error Parameters
+2. **Plot `t` as a function of `h`:**  
+   Set
+   ```python
+   h_max_a2 = ...
+   ```
+   using the same `p` and `epsilon`.
 
-The following options are available:
+3. **Compute `h` for given `t`, `p`, and `epsilon`:**  
+   Set
+   ```python
+   t_a3 = ...
+   ```
+   using the same `p` and `epsilon`. The program returns the largest value of `h` such that the Taylor expansion error is at most `epsilon`.
 
-1. Given `h` and a prescribed error tolerance `epsilon`, the program computes a value of `N_1` such that the corresponding term appearing in the error analysis on page 29 of the paper is smaller than 1.
+4. **Plot `h` as a function of `t`:**  
+   Set
+   ```python
+   t_max_a4 = ...
+   ```
 
-2. Given a maximum value of `N_1`, the program computes the largest value of `tau` such that `epsilon_2 < epsilon/2`, where `epsilon_2` is defined on page 29 of the paper. The specified maximum value of `N_1` does not necessarily need to be the value obtained in the previous step. In the computations used in the paper, we set `N_1 = 17`.
+#### Asymptotic Expansion Error
 
-3. Given a maximum value of `tau`, the program computes the smallest value of `N_2` such that `epsilon_1 < epsilon/2`, where `epsilon_1` is defined on page 29 of the paper. The specified maximum value of `tau` does not necessarily need to be the value obtained in the previous step. In the computations used in the paper, we set `tau = 0.1`.
+First, set
 
-The desired computation can be selected and the corresponding parameter values can be specified in the main function of **`expansions_error.py`** before running the script.
+```python
+h_val = ...
+```
+
+Then:
+
+1. **Compute `N_1`:**  
+   The program returns the largest `N_1` satisfying the corresponding error condition on page 29.
+
+2. **Compute `tau`:**  
+   Set the maximum value of `N_1`:
+   ```python
+   N_1_max = ...
+   ```
+   In the paper, we use `N_1_max = 17`. The program returns the largest admissible `tau` such that `epsilon_2 < epsilon/2`.
+
+3. **Compute `N_2`:**  
+   Set the maximum value of `tau`:
+   ```python
+   tau_max = ...
+   ```
+   In the paper, we use `tau_max = 0.1`. The program returns the smallest `N_2` such that `epsilon_1 < epsilon/2`.
+
+Finally, run **`expansions_error.py`**. The computed values are printed in the terminal and the Taylor-error plots are displayed.
 ---
 
 

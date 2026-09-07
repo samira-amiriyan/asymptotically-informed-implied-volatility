@@ -235,6 +235,35 @@ When generating Figure 18, the `plot_C_small_t(...)` calls can be commented out 
 
 
 
+### Expansion Error Analysis
+
+Run the **'expansions_error.py'** script to analyze the error bounds and parameter ranges associated with the Taylor and asymptotic expansions described in the paper.
+
+The corresponding computations are available in the main function of the script and are divided into two parts.
+
+#### Taylor Expansion Error Statistics
+
+The following options are available:
+
+1. Given \(h\), \(p\), and a prescribed error tolerance \(\epsilon\), the program computes a value of \(t\) such that the error of the Taylor expansion is at most \(\epsilon\), according to the error bound derived on page 27 of the paper.
+
+2. Given \(p\) and \(\epsilon\), the program plots the admissible value of \(t\) as a function of \(h\).
+
+3. Given \(t\), \(p\), and a prescribed error tolerance \(\epsilon\), the program computes a value of \(h\) such that the error of the Taylor expansion is at most \(\epsilon\), according to the error bound derived on page 27 of the paper.
+
+4. Given \(p\) and \(\epsilon\), the program plots the admissible value of \(h\) as a function of \(t\).
+
+#### Asymptotic Expansion Error Parameters
+
+The following options are available:
+
+1. Given \(h\) and a prescribed error tolerance \(\epsilon\), the program computes a value of \(N_1\) such that the corresponding term appearing in the error analysis on page 29 of the paper is smaller than 1.
+
+2. Given a maximum value of \(N_1\), the program computes the largest value of \(\tau\) such that \(\epsilon_2 < \epsilon/2\), where \(\epsilon_2\) is defined on page 29 of the paper. The specified maximum value of \(N_1\) does not necessarily need to be the value obtained in the previous step. In the computations used in the paper, we set \(N_1=17\).
+
+3. Given a maximum value of \(\tau\), the program computes the smallest value of \(N_2\) such that \(\epsilon_1 < \epsilon/2\), where \(\epsilon_1\) is defined on page 29 of the paper. The specified maximum value of \(\tau\) does not necessarily need to be the value obtained in the previous step. In the computations used in the paper, we set \(\tau=0.1\).
+
+The desired computation can be selected and the corresponding parameter values can be specified in the main function of **'expansions_error.py'** before running the script.
 ---
 
 

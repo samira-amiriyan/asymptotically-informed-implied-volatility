@@ -255,7 +255,7 @@ EPSILON = ...
 
 Four computations are available:
 
-1. **Compute `t` for given `h`, `p`, and `epsilon`:**  
+a1. **Compute `t` for given `h`, `p`, and `epsilon`:**  
    Set
    ```python
    p = ...
@@ -263,21 +263,21 @@ Four computations are available:
    ```
    The program returns the largest value of `t` such that the Taylor expansion error is at most `epsilon`.
 
-2. **Plot `t` as a function of `h`:**  
+a2. **Plot `t` as a function of `h`:**  
    Set
    ```python
    h_max_a2 = ...
    ```
    using the same `p` and `epsilon`.
 
-3. **Compute `h` for given `t`, `p`, and `epsilon`:**  
+a3. **Compute `h` for given `t`, `p`, and `epsilon`:**  
    Set
    ```python
    t_a3 = ...
    ```
    using the same `p` and `epsilon`. The program returns the largest value of `h` such that the Taylor expansion error is at most `epsilon`.
 
-4. **Plot `h` as a function of `t`:**  
+a4. **Plot `h` as a function of `t`:**  
    Set
    ```python
    t_max_a4 = ...
@@ -293,24 +293,24 @@ h_val = ...
 
 Then:
 
-1. **Compute `N_1`:**  
+b1. **Compute `N_1`:**  
    The program returns the largest `N_1` satisfying the corresponding error condition on page 29.
 
-2. **Compute `tau`:**  
+b2. **Compute `tau`:**  
    Set the maximum value of `N_1`:
    ```python
    N_1_max = ...
    ```
    In the paper, we use `N_1_max = 17`. The program returns the largest admissible `tau` such that `epsilon_2 < epsilon/2`.
 
-3. **Compute `N_2`:**  
+b3. **Compute `N_2`:**  
    Set the maximum value of `tau`:
    ```python
    tau_max = ...
    ```
    In the paper, we use `tau_max = 0.1`. The program returns the smallest `N_2` such that `epsilon_1 < epsilon/2`.
 
-Finally, run **`expansions_error.py`**. The computed values are printed in the terminal and the Taylor-error plots are displayed.
+    Finally, run **`expansions_error.py`**. The computed values are printed in the terminal and the Taylor-error plots are displayed.
 ---
 
 

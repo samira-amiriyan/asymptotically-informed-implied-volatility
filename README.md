@@ -231,7 +231,7 @@ plot_C_h(h=0.1, t_min=0.001, t_max=0.2)
 ```
 generates the fixed-(h) plot for (h=0.1) and (t\in[0.001,0.2]).
 
-When generating Figure 18, the `plot_C_small_t(...)` calls can be commented out if the fixed-(t) plots are not required.
+When generating Figure 17, the `plot_C_small_t(...)` calls can be commented out if the fixed-(t) plots are not required.
 
 
 

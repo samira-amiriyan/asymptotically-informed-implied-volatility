@@ -10,18 +10,14 @@ N_DEFAULT = 16
 N1_DEFAULT = 17
 N2_DEFAULT = 20
 tau_DEFAULT = 0.1
-# Default epsilon for avoiding numerical errors
-EPSILON_DEFAULT = 1e-50
 
 
-def plot_C_small_t(t, h_min=0, h_max=35, epsilon=EPSILON_DEFAULT):
+def plot_C_small_t(t, h_min=0, h_max=35):
     """
-    Generates two sequential plots comparing the approximation C_ht(h,t) with the
+    Generates plot comparing the approximation C_ht(h,t) with the
     closed-form C_ht_default(h,t) for a fixed, small t.
 
-    The plots display one after the other:
-    1. A comparison plot of the two functions across the h range.
-    2. A log-ratio plot showing log(C_ht_default(h,t) / C_ht(h,t)).
+    The plot displays the log-ratio log(C_ht_default(h,t) / C_ht(h,t)).
 
     Args:
         t (float): The fixed value of t to use for the plots.
@@ -42,64 +38,33 @@ def plot_C_small_t(t, h_min=0, h_max=35, epsilon=EPSILON_DEFAULT):
                     tau = tau_DEFAULT)
     C_true = C_ht_default(h_values, t)
 
-    # Calculate the ratio
-    # ratio = np.abs(C_true / np.maximum(C_approx, epsilon))
-    #
-    # # Calculate the log of the ratio
-    # log_ratio = np.log(np.maximum(ratio, epsilon))
-
     ratio = C_true / C_approx
 
     # Calculate the log of the ratio
     log_ratio = np.log(ratio)
 
     # ------------------------------------------------------------------
-    # # 1. First Plot: Direct Comparison
-    # # ------------------------------------------------------------------
-    # fig1, ax1 = plt.subplots(1, 1, figsize=(10, 5))
-    # fig1.suptitle(f'Plot 1 (Fixed t): Direct Comparison (t = {t:.4f})', fontsize=16)
-    #
-    # ax1.plot(h_values, C_true, label=r'Exact ($C_{ht}^{default}$)', color='blue', linewidth=2)
-    # ax1.plot(h_values, C_approx, label=r'Approximate ($C_{ht}$)', color='red', linestyle='--', alpha=0.7)
-    #
-    # ax1.set_title(r'$C_{ht}(h, t)$ vs. $h$')
-    # ax1.set_xlabel(r'$h$')
-    # ax1.set_ylabel(r'$C_{ht}(h, t)$ Value')
-    # ax1.legend()
-    # ax1.grid(True, linestyle=':', alpha=0.6)
-    #
-    # plt.show()  # Show the first plot
-
-    # ------------------------------------------------------------------
-    # 2. Second Plot: Log Ratio (Sequential Plot)
+    # Log Ratio Plot
     # ------------------------------------------------------------------
     fig2, ax2 = plt.subplots(1, 1, figsize=(10, 5))
-    # fig2.suptitle(r'Log Error: $\log \left( \frac{C_{default}(h, t)}{C_{Taylor}(h, t)} \right)$'+ f', for fixed t = {t:.4f}', fontsize=16)
 
     ax2.plot(h_values, log_ratio, label=r'$\log(\text{Ratio})$', color='darkorange', linewidth=1)
 
-    # ax2.set_title(r'Log Error: $\log \left( \frac{C_{default}(h, t)}{C_{Taylor}(h, t)} \right)$')
     ax2.set_xlabel(r'$h$')
     ax2.set_ylabel(r'$\log \left( \frac{C_{default}(h, t)}{C_{expanded}(h, t)} \right)$')
-
-    # Set tight y-limits around 0 to highlight tiny errors
-    #ax2.set_ylim(-1e-4, 1e-4)
 
     ax2.legend()
     ax2.grid(True, linestyle=':', alpha=0.6)
 
-    #plt.tight_layout(rect=[0, 0, 1, 0.96])
-    plt.show()  # Show the second plot
+    plt.show()
 
 
-def plot_C_h(h, t_min=0, t_max=10, epsilon=EPSILON_DEFAULT):
+def plot_C_h(h, t_min=0, t_max=10):
     """
-    Generates two sequential plots comparing the approximation C_ht(h,t) with the
+    Generates plots comparing the approximation C_ht(h,t) with the
     closed-form C_ht_default(h,t) for a fixed h.
 
-    The plots display one after the other:
-    1. A comparison plot of the two functions across the t range.
-    2. A log-ratio plot showing log10(C_ht_default(h,t) / C_ht(h,t)).
+    The plots displays the log-ratio plot showing log(C_ht_default(h,t) / C_ht(h,t)).
 
     Args:
         h (float): The fixed value of h to use for the plots.
@@ -120,56 +85,27 @@ def plot_C_h(h, t_min=0, t_max=10, epsilon=EPSILON_DEFAULT):
                     tau = tau_DEFAULT)
     C_true = C_ht_default(h, t_values)
 
-    # Calculate the ratio
-    # ratio = np.abs(C_true / np.maximum(C_approx, epsilon))
-    #
-    # # Calculate the log of the ratio
-    # log_ratio = np.log(np.maximum(ratio, epsilon))
     ratio = C_true / C_approx
 
     # Calculate the log of the ratio
     log_ratio = np.log(ratio)
 
-    # # ------------------------------------------------------------------
-    # # 1. First Plot: Direct Comparison
-    # # ------------------------------------------------------------------
-    # fig1, ax1 = plt.subplots(1, 1, figsize=(10, 5))
-    # fig1.suptitle(f'Plot 1 (Fixed h): Direct Comparison (h = {h:.4f})', fontsize=16)
-    #
-    # ax1.plot(t_values, C_true, label=r'Exact ($C_{ht}^{default}$)', color='blue', linewidth=2)
-    # ax1.plot(t_values, C_approx, label=r'Approximate ($C_{ht}$)', color='red', linestyle='--', alpha=0.7)
-    #
-    # ax1.set_title(r'$C_{ht}(h, t)$ vs. $t$')
-    # ax1.set_xlabel(r'$t$')
-    # ax1.set_ylabel(r'$C_{ht}(h, t)$ Value')
-    # ax1.legend()
-    # ax1.grid(True, linestyle=':', alpha=0.6)
-    #
-    # #plt.tight_layout(rect=[0, 0, 1, 0.96])
-    # plt.show()  # Show the first plot
-
     # ------------------------------------------------------------------
-    # 2. Second Plot: Log Ratio (Sequential Plot)
+    # Log Ratio Plot
     # ------------------------------------------------------------------
     fig2, ax2 = plt.subplots(1, 1, figsize=(10, 5))
-    # fig2.suptitle(r'Log Error: $\log \left( \frac{C_{default}(h, t)}{C_{Taylor}(h, t)} \right)$'+ f', for fixed h = {h:.4f})', fontsize=16)
 
     ax2.plot(t_values, log_ratio, label=r'$\log(\text{Ratio})$', color='darkorange', linewidth=1)
 
-    # ax2.set_title(r'Log Error: $\log_{10} \left( \frac{C_{ht}^{default}(h, t)}{C_{ht}(h, t)} \right)$')
     ax2.set_xlabel(r'$t$')
     ax2.set_ylabel(r'$\log \left( \frac{C_{default}(h, t)}{C_{expanded}(h, t)} \right)$')
-
-    # Set tight y-limits around 0
-    #ax2.set_ylim(-1e-4, 1e-4)
 
     ax2.legend()
     ax2.grid(True, linestyle=':', alpha=0.6)
     plt.show()  # Show the second plot
 
 
-# Example Usage
-# plot_C_small_t(0.001, 0, 10)
+plot_C_small_t(0.001, 0, 10)
 # plot_C_small_t(0.001, 0, 10)
 # plot_C_small_t(0.01, 0, 10)
 # plot_C_small_t(0.1, 0, 10)
@@ -178,9 +114,9 @@ def plot_C_h(h, t_min=0, t_max=10, epsilon=EPSILON_DEFAULT):
 
 
 plot_C_h(h=0.01, t_min=0.001, t_max=0.2)
-plot_C_h(h=0.1, t_min=0.001, t_max=0.2)
-plot_C_h(h=1, t_min=0.001, t_max=0.2)
-plot_C_h(h=10, t_min=0.001, t_max=0.2)
+# plot_C_h(h=0.1, t_min=0.001, t_max=0.2)
+# plot_C_h(h=1, t_min=0.001, t_max=0.2)
+# plot_C_h(h=10, t_min=0.001, t_max=0.2)
 
 
 

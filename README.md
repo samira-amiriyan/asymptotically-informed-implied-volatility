@@ -70,7 +70,7 @@ in Parquet format.
 ---
 
 
-### Figures 3, 8, 12 & Tables 2, 4, 6:
+### Figures 3, 8 & Tables 2, 4:
 Run **'train_eval.py'**.
 Before running the script:
 
@@ -111,7 +111,7 @@ The resulting Excel file containing the evaluation metrics (Tables) and the loss
 Results_yb/
 ```
 
-### Figures 4, 9, 13:
+### Figures 4, 9:
 Before generating Figures, the required models must first be trained and saved using **'train_save.py'**. In **'train_save.py'** under  '--- Configuration & Global Parameter Preamble ---' section:
 
 1. Specify the dataset:
@@ -159,7 +159,7 @@ use_log_scale = True #or False
 Finally, run **'heatmap_ab.py'**. The generated heatmaps are saved in the directory specified by `output_dir`.
 
 
-### Figures 5, 10, 14 & Tables 3, 5, 7:
+### Figures 5, 10 & Tables 3, 5:
 First train and save the desired model architectures following the instructions provided in the **Figure 4** section above.
 
 Then, in the main block of the **'Householder.py'** script, at the end of the main block, inside the 'if __name__ == '__main__':', set the desired parameters `A_fixed` specifies the fixed value of (A), `B_min` and `B_max` specify the range of (B), `num_points` determines the number of evaluation points, `num_iters` specifies the number of Householder iterations in:
@@ -181,17 +181,17 @@ The LaTeX code for Tables are printed in the terminal, while the Figures are sav
 Results_yb/convergence_Householder/
 ```
 
-### Figure 6, 7, 11, 15:
+### Figure 6, 7, 11:
 First train and save the desired model architectures following the instructions provided in the **Figure 4** section above.
 
-Then, in the main block of the **'householder_brent_heatmap.py'** script, at the end of the main block, inside the 'if __name__ == '__main__':', set the desired configuration `A_min`, `A_max`, `B_min`, and `B_max` specify the evaluation region, `n_A` and `n_B` determine the grid resolution, `num_iters` specifies the number of Householder iterations, `brent_max_iter` specifies the maximum number of Brent iterations, `loss_type` can be set to `"MSE"`, `"MSRE"`,  `layout` can be `"grid"` or `"horizontal"` in:
+Then, in the main block of the **'householder_Jackel_brent_heatmap.py'** script, at the end of the main block, inside the 'if __name__ == '__main__':', set the desired configuration `A_min`, `A_max`, `B_min`, and `B_max` specify the evaluation region, `n_A` and `n_B` determine the grid resolution, `num_iters` specifies the number of Householder iterations, `brent_max_iter` specifies the maximum number of Brent iterations, `loss_type` can be set to `"MSE"`, `"MSRE"`,  `layout` can be `"grid"` or `"horizontal"` in:
 
 ```python
 config = HeatmapConfigHouseholder(
     ...
 )
 ```
-Please note To generate Figure 6, set `include_brent=False`. For Figures 7, 11, and 15, set `include_brent=True`.
+Please note To generate Figure 6, set `include_brent=False`, and `include_jackel=False`. For Figures 7, and 11, set `include_brent=True`, and `include_jackel=True`.
 
 Then run the script. The resulting heatmaps are saved in:
 
@@ -199,13 +199,13 @@ Then run the script. The resulting heatmaps are saved in:
 Results_yb/heatmaps_householder/
 ```
 
-### Figures 16 and 17
+### Figures 12 and 13
 
 Both figures are generated using the **'plot_compare_BS.py'** script containing the functions `plot_C_small_t(...)` and `plot_C_h(...)`. These functions compare the expanded approximation `C_ht` with the direct formulation `C_ht_default` through the logarithmic ratio.
 
 The required plotting function and its parameters can be selected at the end of the script.
 
-To generate Figure 16, at the end of the script, uncomment the required `plot_C_small_t(...)` call(s) and specify:
+To generate Figure 12, at the end of the script, uncomment the required `plot_C_small_t(...)` call(s) and specify:
 
 * `t`: the fixed value of (t);
 * `h_min`: the lower bound of the (h)-interval;
@@ -217,9 +217,9 @@ plot_C_small_t(t=0.01, h_min=0, h_max=10)
 ```
 generates the fixed-(t) plot for (t=0.01) and (h\in[0,10]).
 
-When generating Figure 17, the `plot_C_h(...)` calls at the end of the script can be commented out if the fixed-(h) plots are not required.
+When generating Figure 13, the `plot_C_h(...)` calls at the end of the script can be commented out if the fixed-(h) plots are not required.
 
-To generate Figure 17, use the function, at the end of the script, uncomment the required `plot_C_h(...)` call(s) and specify:
+To generate Figure 13, use the function, at the end of the script, uncomment the required `plot_C_h(...)` call(s) and specify:
 
 * `h`: the fixed value of (h);
 * `t_min`: the lower bound of the (t)-interval;
@@ -231,13 +231,13 @@ plot_C_h(h=0.1, t_min=0.001, t_max=0.2)
 ```
 generates the fixed-(h) plot for (h=0.1) and (t\in[0.001,0.2]).
 
-When generating Figure 17, the `plot_C_small_t(...)` calls can be commented out if the fixed-(t) plots are not required.
+When generating Figure 13, the `plot_C_small_t(...)` calls can be commented out if the fixed-(t) plots are not required.
 
 
 
 ### Expansion Error Analysis
 
-Run **`expansions_error.py`** to compute the error parameters associated with the Taylor and asymptotic expansions described on pages 27 and 29 of the paper.
+Run **`expansions_error.py`** to compute the error parameters associated with the Taylor and asymptotic expansions described on pages 24 and 26 of the paper.
 
 All parameters can be set at the end of the script, inside the
 

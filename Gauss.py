@@ -2,15 +2,13 @@ import torch
 import torch.nn as nn
 
 # --- PREAMBLE & DEVICE CONFIGURATION ---
-#if torch.cuda.is_available():
- #   device = torch.device("cuda")
-  #  DTYPE = torch.float32  # Fast execution on NVIDIA
-#else:
- #   device = torch.device("cpu")
-  #  DTYPE = torch.float64  # Maximum fallback precision on CPU
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    DTYPE = torch.float32
+else:
+    device = torch.device("cpu")
+    DTYPE = torch.float64
 
-device = torch.device("cpu")
-DTYPE = torch.float64
 torch.set_default_dtype(DTYPE)
 
 # --- GLOBAL NUMERICAL STABILITY CONSTANT ---
@@ -34,7 +32,7 @@ class GaussACInvExpInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACInvExpInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -45,17 +43,17 @@ class GaussACInvExpInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters  ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -76,7 +74,7 @@ class GaussACInvExpInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -99,8 +97,6 @@ class GaussACInvExpInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -112,14 +108,13 @@ class GaussACInvExpInter(nn.Module):
         cc0 = torch.exp(self.c0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + cc0, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
         # --- 3. Compute (g0, g1, g2)(A, C) ---
         A_C = torch.cat([A, C], dim=1)  # (batch_size, 2)
         g_linear = self.g_net(A_C)
-        g = torch.exp(g_linear)  # Ensure positivity
+        g = torch.exp(g_linear)
 
         g0 = g[:, 0:1]
         g1 = g[:, 1:2]
@@ -147,7 +142,7 @@ class GaussACInvGenInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACInvGenInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -158,17 +153,17 @@ class GaussACInvGenInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters  ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters  ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -189,7 +184,7 @@ class GaussACInvGenInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -212,8 +207,6 @@ class GaussACInvGenInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -225,7 +218,6 @@ class GaussACInvGenInter(nn.Module):
         cc0 = torch.exp(self.c0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + cc0, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
@@ -259,7 +251,7 @@ class GaussACInvExpFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACInvExpFree model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -270,17 +262,17 @@ class GaussACInvExpFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -301,7 +293,7 @@ class GaussACInvExpFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -324,8 +316,6 @@ class GaussACInvExpFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -337,14 +327,13 @@ class GaussACInvExpFree(nn.Module):
         cc0 = torch.exp(self.c0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + cc0, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
         # --- 3. Compute (g0, g1, g2)(A, C) ---
         A_C = torch.cat([A, C], dim=1)  # (batch_size, 2)
         g_linear = self.g_net(A_C)
-        g = torch.exp(g_linear)  # Ensure positivity
+        g = torch.exp(g_linear)
 
         g0 = g[:, 0:1]
         g1 = g[:, 1:2]
@@ -372,7 +361,7 @@ class GaussACInvGenFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACInvGenFree model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -383,17 +372,17 @@ class GaussACInvGenFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -414,7 +403,7 @@ class GaussACInvGenFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -437,8 +426,6 @@ class GaussACInvGenFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -450,7 +437,6 @@ class GaussACInvGenFree(nn.Module):
         cc0 = torch.exp(self.c0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + cc0, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
@@ -484,7 +470,7 @@ class GaussACepsInvExpInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACepsInvExpInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -495,17 +481,17 @@ class GaussACepsInvExpInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -525,7 +511,7 @@ class GaussACepsInvExpInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -548,8 +534,6 @@ class GaussACepsInvExpInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -560,14 +544,13 @@ class GaussACepsInvExpInter(nn.Module):
         bb0 = -torch.exp(self.b0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + self.epsilon_val, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
         # --- 3. Compute (g0, g1, g2)(A, C) ---
         A_C = torch.cat([A, C], dim=1)  # (batch_size, 2)
         g_linear = self.g_net(A_C)
-        g = torch.exp(g_linear)  # Ensure positivity
+        g = torch.exp(g_linear)
 
         g0 = g[:, 0:1]
         g1 = g[:, 1:2]
@@ -595,7 +578,7 @@ class GaussACepsInvExpFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACepsInvExpFree model with float64 precision.
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -606,17 +589,17 @@ class GaussACepsInvExpFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -636,7 +619,7 @@ class GaussACepsInvExpFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -659,8 +642,6 @@ class GaussACepsInvExpFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -671,14 +652,13 @@ class GaussACepsInvExpFree(nn.Module):
         bb0 = -torch.exp(self.b0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + self.epsilon_val, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
         # --- 3. Compute (g0, g1, g2)(A, C) ---
         A_C = torch.cat([A, C], dim=1)  # (batch_size, 2)
         g_linear = self.g_net(A_C)
-        g = torch.exp(g_linear)  # Ensure positivity
+        g = torch.exp(g_linear)
 
         g0 = g[:, 0:1]
         g1 = g[:, 1:2]
@@ -706,7 +686,7 @@ class GaussACepsInvGenInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACepsInvGenInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -717,17 +697,17 @@ class GaussACepsInvGenInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -747,7 +727,7 @@ class GaussACepsInvGenInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -770,8 +750,6 @@ class GaussACepsInvGenInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -782,7 +760,6 @@ class GaussACepsInvGenInter(nn.Module):
         bb0 = -torch.exp(self.b0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + self.epsilon_val, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
@@ -810,13 +787,13 @@ class GaussACepsInvGenFree(nn.Module):
     Structure:
     - f1(A, y) = exp(- sum_{i=1}^{N_f} aa_{1,i} * (A + cc_{1,i})^{bb_{1,i}} * y^{dd_{1,i}})
     - f0(A, y) = exp(- sum_{i=1}^{N_f} aa_{0,i} * (A + epsilon)^{bb_{0,i}} * y^{dd_{0,i}})
-    - (g0, g1, g2)(A, C) = exp(MLP(A, C))
+    - (g0, g1, g2)(A, C) = MLP(A, C)
     - Output B = f1*g1 + f0*g0 + g2
     """
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussACepsInvGenFree model with float64 precision.
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -827,17 +804,17 @@ class GaussACepsInvGenFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
@@ -857,7 +834,7 @@ class GaussACepsInvGenFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -880,8 +857,6 @@ class GaussACepsInvGenFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
-        # Base (A + cc1) is guaranteed positive because cc1=exp(c1)
         term_f1 = aa1 * torch.pow(A + cc1, bb1) * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -892,7 +867,6 @@ class GaussACepsInvGenFree(nn.Module):
         bb0 = -torch.exp(self.b0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(A + self.epsilon_val, bb0) * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
@@ -926,7 +900,7 @@ class GaussCInvExpInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussCInvExpInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -937,15 +911,15 @@ class GaussCInvExpInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Parameters (Summation inside exp) ---
+        # --- f1(A, y) Parameters ---
         # Learned as free parameters, transformed to required signs via exp in forward pass
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
-        # --- f0(A, y) Parameters (Summation inside exp) ---
+        # --- f0(A, y) Parameters ---
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.01)
 
@@ -964,7 +938,7 @@ class GaussCInvExpInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -985,7 +959,6 @@ class GaussCInvExpInter(nn.Module):
         aa1 = torch.exp(self.a1)
         dd1 = torch.exp(self.d1)
 
-        # Power operations with epsilon for y to prevent log(0) issues in gradients
         term_f1 = aa1 * torch.pow(y + self.epsilon_val, dd1)
         f1 = torch.exp(-torch.sum(term_f1, dim=1, keepdim=True))
 
@@ -995,14 +968,13 @@ class GaussCInvExpInter(nn.Module):
         aa0 = torch.exp(self.a0)
         dd0 = -torch.exp(self.d0)
 
-        # Power operations with epsilon for y since dd0 is negative
         term_f0 = aa0 * torch.pow(y + self.epsilon_val, dd0)
         f0 = torch.exp(-torch.sum(term_f0, dim=1, keepdim=True))
 
         # --- 3. Compute (g0, g1, g2)(A, C) ---
         A_C = torch.cat([A, C], dim=1)  # (batch_size, 2)
         g_linear = self.g_net(A_C)
-        g = torch.exp(g_linear)  # Ensure positivity
+        g = torch.exp(g_linear)
 
         g0 = g[:, 0:1]
         g1 = g[:, 1:2]
@@ -1030,7 +1002,7 @@ class GaussCInvExpFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussCInvExpFree model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -1041,7 +1013,7 @@ class GaussCInvExpFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
         # --- f1(A, y) Parameters (Summation inside exp) ---
@@ -1068,7 +1040,7 @@ class GaussCInvExpFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -1134,7 +1106,7 @@ class GaussCInvGenInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussCInvGenInter model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -1145,7 +1117,7 @@ class GaussCInvGenInter(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
         # --- f1(A, y) Parameters (Summation inside exp) ---
@@ -1172,7 +1144,7 @@ class GaussCInvGenInter(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)
@@ -1237,7 +1209,7 @@ class GaussCInvGenFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the GaussACInvExpInter model with float64 precision.
+        Initializes the GaussCInvGenFree model
 
         Args:
             N_f (int): Number of terms in the exponential summations for f0 and f1.
@@ -1248,7 +1220,7 @@ class GaussCInvGenFree(nn.Module):
 
         self.N_f = N_f
         self.N_g = N_g
-        # Using float64 is critical for precision and cross-platform consistency (M1/Intel/Windows)
+
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
         # --- f1(A, y) Parameters (Summation inside exp) ---
@@ -1275,7 +1247,7 @@ class GaussCInvGenFree(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
-        Performs the forward pass with high precision (float64).
+        Performs the forward pass
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 7)

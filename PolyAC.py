@@ -4,18 +4,15 @@ import torch.nn as nn
 # --- PREAMBLE & DEVICE CONFIGURATION & GLOBAL NUMERICAL STABILITY CONSTANT---
 # The value of EPSILON is used by default to prevent division by zero or
 # issues with log operations on zero or near-zero inputs.
-#if torch.cuda.is_available():
- #   device = torch.device("cuda")
-  #  DTYPE = torch.float32  # Fast execution on NVIDIA
-   # NN_GLOBAL_EPSILON = 1e-7
-#else:
- #   device = torch.device("cpu")
-  #  DTYPE = torch.float64  # Maximum fallback precision on CPU
-   # NN_GLOBAL_EPSILON = 1e-18
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    DTYPE = torch.float32  # Fast execution on NVIDIA
+    NN_GLOBAL_EPSILON = 1e-7
+else:
+    device = torch.device("cpu")
+    DTYPE = torch.float64  # Maximum fallback precision on CPU
+    NN_GLOBAL_EPSILON = 1e-18
 
-device = torch.device("cpu")
-DTYPE = torch.float64
-NN_GLOBAL_EPSILON = 1e-18
 torch.set_default_dtype(DTYPE)
 
 class PolyACInvExpInter(nn.Module):
@@ -35,7 +32,6 @@ class PolyACInvExpInter(nn.Module):
             N_f (int): Number of terms in the f0 and f1 summations.
             N_g (int): Number of neurons in the hidden layers of the g-network.
             epsilon_val (float): Small constant for numerical stability
-            This is used when computing (1/c-1 + esp)^{-d} in f_0
         """
         super().__init__()
 
@@ -44,14 +40,14 @@ class PolyACInvExpInter(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y)  ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y) ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), cc_0 = exp(c_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -101,7 +97,6 @@ class PolyACInvExpInter(nn.Module):
         dd1 = torch.exp(self.d1)
 
         # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -113,16 +108,13 @@ class PolyACInvExpInter(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
         cc0 = torch.exp(self.c0)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        dd0 = -torch.exp(self.d0)
 
         # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + cc0) is always positive.
         term_A_f0 = torch.pow(A_col + cc0, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -161,13 +153,12 @@ class PolyACepsInvExpInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACepsInvExpInter model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
             N_g (int): Number of neurons in the hidden layers of the g-network.
             epsilon_val (float): Small constant for numerical stability
-            This is used when computing (1/c-1 + esp)^{-d} in f_0
         """
         super().__init__()
 
@@ -176,14 +167,14 @@ class PolyACepsInvExpInter(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y)  ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y)  ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -231,8 +222,7 @@ class PolyACepsInvExpInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
+        # Calculate terms for f1
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -244,15 +234,12 @@ class PolyACepsInvExpInter(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0),  dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + eps) is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + self.epsilon_val, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -282,8 +269,7 @@ class PolyACepsInvExpInter(nn.Module):
 
 class PolyACInvExpFree(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 - f0*g0 + g2
@@ -291,7 +277,7 @@ class PolyACInvExpFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACInvExpFree model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -305,14 +291,14 @@ class PolyACInvExpFree(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y) ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y)  ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), cc_0 = exp(c_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -336,8 +322,6 @@ class PolyACInvExpFree(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -363,8 +347,7 @@ class PolyACInvExpFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
+        # Calculate terms for f1
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -376,16 +359,13 @@ class PolyACInvExpFree(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
         cc0 = torch.exp(self.c0)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + cc0) is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + cc0, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -415,8 +395,7 @@ class PolyACInvExpFree(nn.Module):
 
 class PolyACepsInvExpFree(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard exp-MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 - f0*g0 + g2
@@ -424,7 +403,7 @@ class PolyACepsInvExpFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACepsInvExpFree model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -438,14 +417,14 @@ class PolyACepsInvExpFree(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y) Free Parameters ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y) Free Parameters ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -468,8 +447,6 @@ class PolyACepsInvExpFree(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -495,8 +472,7 @@ class PolyACepsInvExpFree(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
+        # Calculate terms for f1
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -508,15 +484,12 @@ class PolyACepsInvExpFree(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base A_col is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + self.epsilon_val, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -546,8 +519,7 @@ class PolyACepsInvExpFree(nn.Module):
 
 class PolyACInvGenInter(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
@@ -555,7 +527,7 @@ class PolyACInvGenInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACInvGenInter model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -569,7 +541,7 @@ class PolyACInvGenInter(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y) Free Parameters ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -586,7 +558,7 @@ class PolyACInvGenInter(nn.Module):
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -600,8 +572,6 @@ class PolyACInvGenInter(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -628,7 +598,6 @@ class PolyACInvGenInter(nn.Module):
         dd1 = torch.exp(self.d1)
 
         # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -640,16 +609,13 @@ class PolyACInvGenInter(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
         cc0 = torch.exp(self.c0)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + cc0) is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + cc0, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -676,8 +642,7 @@ class PolyACInvGenInter(nn.Module):
 
 class PolyACepsInvGenInter(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
@@ -685,7 +650,7 @@ class PolyACepsInvGenInter(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACepsInvGenInter model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -699,15 +664,13 @@ class PolyACepsInvGenInter(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
-        # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
+        # --- f1(A, y) Free Parameters ---
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
         # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
-        # aa_0 = exp(a_0), bb_0 = -exp(b_0), cc_0 = exp(c_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -715,7 +678,7 @@ class PolyACepsInvGenInter(nn.Module):
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -729,8 +692,6 @@ class PolyACepsInvGenInter(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -756,8 +717,7 @@ class PolyACepsInvGenInter(nn.Module):
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
+        # Calculate terms for f1
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -769,15 +729,13 @@ class PolyACepsInvGenInter(nn.Module):
         # --- 2. Compute f0(A, y) ---
         # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + eps) is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + self.epsilon_val, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
+        # Exponent dd0 is negative
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -804,8 +762,7 @@ class PolyACepsInvGenInter(nn.Module):
 
 class PolyACInvGenFree(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + g2
@@ -813,7 +770,7 @@ class PolyACInvGenFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACInvGenFree model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -827,14 +784,14 @@ class PolyACInvGenFree(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y) Free Parameters  ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y) Free Parameters ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), cc_0 = exp(c_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -844,7 +801,7 @@ class PolyACInvGenFree(nn.Module):
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -858,8 +815,6 @@ class PolyACInvGenFree(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -879,14 +834,12 @@ class PolyACInvGenFree(nn.Module):
         y_col = y.unsqueeze(-1)
 
         # --- 1. Compute f1(A, y) ---
-        # Parameters: aa_1=exp(a_1), bb_1=exp(b_1), cc_1=exp(c_1), dd_1=exp(d_1)
         aa1 = torch.exp(self.a1)
         bb1 = torch.exp(self.b1)
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
-        # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
+        # Calculate terms for f1
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -896,18 +849,14 @@ class PolyACInvGenFree(nn.Module):
         f1 = 1.0 / (1.0 + sum_f1)
 
         # --- 2. Compute f0(A, y) ---
-        # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
-        bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
+        bb0 = -torch.exp(self.b0)
         cc0 = torch.exp(self.c0)
-        dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
+        dd0 = -torch.exp(self.d0)
 
-        # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + cc0) is always positive.
+        # Calculate terms for f0
         term_A_f0 = torch.pow(A_col + cc0, bb0)
 
-        # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -934,8 +883,7 @@ class PolyACInvGenFree(nn.Module):
 
 class PolyACepsInvGenFree(nn.Module):
     """
-    A non-standard neural network architecture for high-precision learning.
-    It combines non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
+    Non-linear polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + g2
@@ -943,7 +891,7 @@ class PolyACepsInvGenFree(nn.Module):
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACInvExpInter model.
+        Initializes the PolyACepsInvGenFree model.
 
         Args:
             N_f (int): Number of terms in the f0 and f1 summations.
@@ -957,14 +905,14 @@ class PolyACepsInvGenFree(nn.Module):
         # Store epsilon as a non-trainable parameter for use in forward pass
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f1(A, y) Free Parameters ---
         # aa_1 = exp(a_1), bb_1 = exp(b_1), cc_1 = exp(c_1), dd_1 = exp(d_1)
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.c1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(A, y) Free Parameters (N_f terms, 4*N_f total) ---
+        # --- f0(A, y) Free Parameters ---
         # aa_0 = exp(a_0), bb_0 = -exp(b_0), cc_0 = exp(c_0), dd_0 = -exp(d_0)
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -973,7 +921,7 @@ class PolyACepsInvGenFree(nn.Module):
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -987,8 +935,6 @@ class PolyACepsInvGenFree(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Performs the forward pass of the network, calculating f0, f1, and g0, g1, g2.
-
-        NOTE: This version uses torch.pow() for direct computation of the polynomial-exponential terms.
 
         Args:
             x (torch.Tensor): Input tensor of shape (batch_size, 5)
@@ -1008,14 +954,12 @@ class PolyACepsInvGenFree(nn.Module):
         y_col = y.unsqueeze(-1)
 
         # --- 1. Compute f1(A, y) ---
-        # Parameters: aa_1=exp(a_1), bb_1=exp(b_1), cc_1=exp(c_1), dd_1=exp(d_1)
         aa1 = torch.exp(self.a1)
         bb1 = torch.exp(self.b1)
         cc1 = torch.exp(self.c1)
         dd1 = torch.exp(self.d1)
 
         # Calculate terms for f1 using direct torch.pow()
-        # Exponents (bb1, dd1) are positive, so this is numerically robust.
         term_A_f1 = torch.pow(A_col + cc1, bb1)
         term_y_f1 = torch.pow(y_col, dd1)
 
@@ -1025,17 +969,14 @@ class PolyACepsInvGenFree(nn.Module):
         f1 = 1.0 / (1.0 + sum_f1)
 
         # --- 2. Compute f0(A, y) ---
-        # Parameters: aa_0=exp(a_0), bb_0=-exp(b_0), cc_0=exp(c_0), dd_0=-exp(d_0)
         aa0 = torch.exp(self.a0)
         bb0 = -torch.exp(self.b0)  # Note the negative sign (negative exponent)
         dd0 = -torch.exp(self.d0)  # Note the negative sign (negative exponent)
 
         # Calculate terms for f0 using direct torch.pow()
-        # Exponent bb0 is negative, but base (A_col + cc0) is always positive.
         term_A_f0 = torch.pow(A_col + self.epsilon_val, bb0)
 
         # Exponent dd0 is negative. We use self.epsilon_val on y to ensure numerical
-        # stability if y_col is very close to zero, preventing explosion to infinity.
         term_y_f0 = torch.pow(y_col + self.epsilon_val, dd0)
 
         # Summation: 1 / (1 + sum(aa0 * term_A_f0 * term_y_f0))
@@ -1062,8 +1003,8 @@ class PolyACepsInvGenFree(nn.Module):
 
 class PolyACSigExpInter(nn.Module):
     """
-    Architecture using Sigmoid activation on exponential-linear terms
-    for f0 and f1, which take log_A and log_y as input.
+    Using Sigmoid activation on exponential-linear terms for f0 and f1,
+    which take log_A and log_y as input.
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
@@ -1082,12 +1023,12 @@ class PolyACSigExpInter(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(log_A, log_y) Free Parameters (3 total) ---
+        # --- f1(log_A, log_y) Free Parameters ---
         self.a1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
         self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_1 = exp(b_1)
         self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_1 = exp(d_1)
 
-        # --- f0(log_A, log_y) Free Parameters (3 total) ---
+        # --- f0(log_A, log_y) Free Parameters ---
         self.a0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
         self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_0 = exp(b_0)
         self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_0 = exp(d_0)
@@ -1168,8 +1109,8 @@ class PolyACSigExpInter(nn.Module):
 
 class PolyACSigExpFree(nn.Module):
     """
-    Model 2: New architecture using Sigmoid activation on exponential-linear terms
-    for f0 and f1, which take log_A and log_y as input.
+    Using Sigmoid activation on exponential-linear terms for f0 and f1,
+    which take log_A and log_y as input.
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 - f0*g0 + g2
@@ -1191,15 +1132,15 @@ class PolyACSigExpFree(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(log_A, log_y) Free Parameters (3 total) ---
+        # --- f1(log_A, log_y) Free Parameters ---
         self.a1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_1 = exp(b_1)
-        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_1 = exp(d_1)
+        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
         # --- f0(log_A, log_y) Free Parameters (3 total) ---
         self.a0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_0 = exp(b_0)
-        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_0 = exp(d_0)
+        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
@@ -1277,8 +1218,7 @@ class PolyACSigExpFree(nn.Module):
 
 class PolyACSigGenInter(nn.Module):
     """
-    Model 2: New architecture using Sigmoid activation on exponential-linear terms
-    for f0 and f1, which take log_A and log_y as input.
+    Using Sigmoid activation for f0 and f1, which take log_A and log_y as input.
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
@@ -1286,7 +1226,7 @@ class PolyACSigGenInter(nn.Module):
 
     def __init__(self, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACSigExpInter model.
+        Initializes the PolyACSigGenInter model.
 
         Args:
             N_g (int): Number of neurons in the hidden layers of the g-network.
@@ -1300,20 +1240,20 @@ class PolyACSigGenInter(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(log_A, log_y) Free Parameters (3 total) ---
+        # --- f1(log_A, log_y) Free Parameters ---
         self.a1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_1 = exp(b_1)
-        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_1 = exp(d_1)
+        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
-        # --- f0(log_A, log_y) Free Parameters (3 total) ---
+        # --- f0(log_A, log_y) Free Parameters ---
         self.a0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_0 = exp(b_0)
-        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_0 = exp(d_0)
+        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -1383,8 +1323,7 @@ class PolyACSigGenInter(nn.Module):
 
 class PolyACSigGenFree(nn.Module):
     """
-    Model 2: New architecture using Sigmoid activation on exponential-linear terms
-    for f0 and f1, which take log_A and log_y as input.
+    Using Sigmoid activation for f0 and f1, which take log_A and log_y as input.
 
     Input: (A, C, y, log_A, log_y)
     Output: B = f1*g1 + f0*g0 + g2
@@ -1392,7 +1331,7 @@ class PolyACSigGenFree(nn.Module):
 
     def __init__(self, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyACSigExpFree model.
+        Initializes the PolyACSigGenFree model.
 
         Args:
             N_g (int): Number of neurons in the hidden layers of the g-network.
@@ -1403,20 +1342,20 @@ class PolyACSigGenFree(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(log_A, log_y) Free Parameters (3 total) ---
+        # --- f1(log_A, log_y) Free Parameters ---
         self.a1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_1 = exp(b_1)
-        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_1 = exp(d_1)
+        self.b1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d1 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
-        # --- f0(log_A, log_y) Free Parameters (3 total) ---
+        # --- f0(log_A, log_y) Free Parameters ---
         self.a0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
-        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for bb_0 = exp(b_0)
-        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)  # Used for dd_0 = exp(d_0)
+        self.b0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
+        self.d0 = nn.Parameter(torch.randn(1, dtype=DTYPE) * 0.1)
 
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
         # Hidden: 3 layers, N_g neurons, ReLU activation
-        # Output: 3 dimensions (Linear output is exponentiated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),

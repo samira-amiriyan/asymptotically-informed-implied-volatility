@@ -4,18 +4,15 @@ import torch.nn as nn
 # --- PREAMBLE & DEVICE CONFIGURATION & GLOBAL NUMERICAL STABILITY CONSTANT---
 # The value of EPSILON is used by default to prevent division by zero or
 # issues with log operations on zero or near-zero inputs.
-#if torch.cuda.is_available():
- #   device = torch.device("cuda")
-  #  DTYPE = torch.float32  # Fast execution on NVIDIA
-   # NN_GLOBAL_EPSILON = 1e-7
-#else:
- #   device = torch.device("cpu")
-  #  DTYPE = torch.float64  # Maximum fallback precision on CPU
-   # NN_GLOBAL_EPSILON = 1e-18
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    DTYPE = torch.float32
+    NN_GLOBAL_EPSILON = 1e-7
+else:
+    device = torch.device("cpu")
+    DTYPE = torch.float64
+    NN_GLOBAL_EPSILON = 1e-18
 
-device = torch.device("cpu")
-DTYPE = torch.float64
-NN_GLOBAL_EPSILON = 1e-18
 
 class HardACInvGenInter(nn.Module):
     """

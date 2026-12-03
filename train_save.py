@@ -6,8 +6,6 @@ import copy
 
 import sys
 
-# Add project paths
-sys.path.append(".")
 
 from PolyAC import *
 from PolyC import *
@@ -22,7 +20,7 @@ from train_tools import *
 torch.set_default_dtype(DTYPE)
 
 # --- Configuration & Global Parameter Preamble ---
-FILE_PATH = "datasets/..."
+FILE_PATH = "datasets/dataset_AC_to_B_advanced_0_16_500_0_7_500.parquet"
 MODEL_DIR = "Trained_Models/Dataset2"
 N_EPOCHS = 150
 LR = 1e-3
@@ -35,7 +33,7 @@ N_RUNS = 10  # Number of training attempts per model configuration
 # SEED = 42 # Fixed seed for final, deterministic training
 N_TEST = 128  # Hidden layer size for Simple models
 N_F_TEST = 5  # Number of terms in f0/f1 summation for Inv models
-N_G_TEST = 64  # Hidden layer size for g-MLP in Poly models
+N_G_TEST = 64  # Hidden layer size for g-MLP
 
 # Target learning function method
 train_model_method = train_model_sgd_var #train_model, train_model_sgd, or train_model_sgd_var
@@ -43,11 +41,11 @@ train_model_method = train_model_sgd_var #train_model, train_model_sgd, or train
 # Specify the chosen models, their configurations, and the required loss function
 MODEL_CONFIGS: List[Tuple[str, Type[nn.Module], Dict[str, Any]]] = [
     # Name MUST be unique and reflects the model/loss choice
-    ("SimpleExp_MSE", SimpleExp, {"N": N_TEST, "loss_name": "MSE"}),
-    ("PolyACInvGenInter_MSE", PolyACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSE"}),
-    ("PolyCInvGenFree_MSE", PolyCInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSE"}),
-    ("GaussACInvGenInter_MSE", GaussACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSE"}),
-    ("HardACInvExpFree_MSE", HardACInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSE"}),
+    ("SimpleExp_MSRE", SimpleExp, {"N": N_TEST, "loss_name": "MSRE"}),
+    ("GaussACInvExpInter_MSRE", GaussACInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSRE"}),
+    ("GaussACInvGenInter_MSRE", GaussACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSRE"}),
+    ("PolyACepsInvExpFree_MSRE", PolyACepsInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST, "loss_name": "MSRE"}),
+    ("PolyACSigExpFree_MSRE", PolyACSigExpFree, {"N_g": N_G_TEST, "loss_name": "MSRE"}),
 ]
 
 # --- LOSS FUNCTION MAPPING ---
@@ -76,10 +74,9 @@ def load_model(model_name: str, ModelClass: Type[nn.Module], config: Dict[str, A
     """Loads a model from a saved checkpoint."""
     file_path = os.path.join(MODEL_DIR, f"{model_name}.pth")
     if not os.path.exists(file_path):
-        # This is expected behavior if model_manager.py hasn't been run yet
         raise FileNotFoundError(f"Saved model file not found for {model_name}")
 
-    # FIX: Added weights_only=True to suppress the FutureWarning and improve security
+    # Added "weights_only=True" to suppress the FutureWarning and improve security
     checkpoint = torch.load(file_path, weights_only=True)
 
     # We must explicitly initialize the model using the class and configuration
@@ -96,7 +93,6 @@ def evaluate_loss(model: nn.Module, X: torch.Tensor, B: torch.Tensor, criterion:
         predictions = model(X)
         loss = criterion(predictions, B)
     return loss.item()
-
 
 def fx_model_training_saving(
         data_file_path: str,

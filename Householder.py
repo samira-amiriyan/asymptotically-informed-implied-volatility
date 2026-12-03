@@ -188,7 +188,7 @@ def benchmark_model_refinement(
 
             B_final = history[-1]
 
-            # 1) Change definition of error to log(max(|B_i/B_true - 1|, TRAIN_EPSILON))
+            # 1) Compute relative log-error=log(max(|B_i/B_true - 1|, TRAIN_EPSILON))
             relative_errors = np.abs(B_final / B_true - 1.0)
             log_errors = np.log(np.maximum(relative_errors, Householder_EPSILON))
 
@@ -242,7 +242,7 @@ def plot_iteration_convergence(
 ):
     """
     Generates convergence plots using log(max(|B_i/B_true - 1|, TRAIN_EPSILON)).
-    Produces individual plots and a aligned side-by-side single comparison plot using uniform scaling.
+    Produces individual plots and an aligned side-by-side single comparison plot using uniform scaling.
     """
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
@@ -292,7 +292,7 @@ def plot_iteration_convergence(
 
         processed_history = []
         for B_i in history:
-            # 1) Change definition of error to log(max(|B_i/B_true - 1|, TRAIN_EPSILON))
+            # 1) Relative log-error = log(max(|B_i/B_true - 1|, TRAIN_EPSILON))
             relative_errors = np.abs(B_i / B_true - 1.0)
             log_errors = np.log(np.maximum(relative_errors, Householder_EPSILON))
             processed_history.append(log_errors)
@@ -354,7 +354,6 @@ def plot_iteration_convergence(
         if idx == num_models - 1:
             ax.legend(loc='lower right', frameon=True, fontsize=8)
 
-    # plt.suptitle(f"Multi-Model Comparison Alignment (Householder Mode: {mode} | A={A_fixed})", fontsize=12, y=1.02)
     plt.tight_layout()
 
     combined_filepath = os.path.join(save_dir, f"log_convergence_COMBINED_LINED_{timestamp}.png")

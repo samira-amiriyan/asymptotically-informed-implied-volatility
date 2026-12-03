@@ -8,7 +8,7 @@ import os
 from typing import Dict, List, Tuple, Optional, Any
 from datetime import datetime
 
-# Import verified pipeline assets
+
 from Optimised_BS import C_ht, C_ht_default
 from generate_dataset import construct_NN_inputs_1to1, DS_EPSILON
 from train_tools import device, DTYPE
@@ -163,7 +163,7 @@ def plot_heatmaps_grid_ab(
         B_max: float
 ) -> plt.Figure:
     """
-    Generate heatmaps in a grid layout (original behavior) for (A,B) space.
+    Generate heatmaps in a grid layout for (A,B) space.
     """
     n_models = len(loss_maps)
     n_A = len(A_vals)

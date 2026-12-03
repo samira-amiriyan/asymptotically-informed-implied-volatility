@@ -8,19 +8,14 @@ from typing import Tuple
 # --- PREAMBLE & DEVICE CONFIGURATION & GLOBAL NUMERICAL STABILITY CONSTANT---
 # The value of EPSILON is used by default to prevent division by zero or
 # issues with log operations on zero or near-zero inputs.
-#if torch.cuda.is_available():
- #   device = torch.device("cuda")
-  #  DTYPE = torch.float32  # Fast execution on NVIDIA
-   # NN_GLOBAL_EPSILON = 1e-7
-#else:
- #   device = torch.device("cpu")
-  #  DTYPE = torch.float64  # Maximum fallback precision on CPU
-   # NN_GLOBAL_EPSILON = 1e-18
-
-device = torch.device("cpu")
-DTYPE = torch.float64
-NN_GLOBAL_EPSILON = 1e-18
-
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    DTYPE = torch.float32
+    NN_GLOBAL_EPSILON = 1e-7
+else:
+    device = torch.device("cpu")
+    DTYPE = torch.float64
+    NN_GLOBAL_EPSILON = 1e-18
 
 def PhiInverse(p: torch.Tensor, epsilon: torch.Tensor) -> torch.Tensor:
     """
@@ -66,7 +61,6 @@ class PolyCInvAsptDefInter(nn.Module):
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
         # --- g2(A, C) MLP Network (Input: A, C) ---
-        # The output layer is linear, as specified by the user.
         self.g2_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -109,13 +103,12 @@ class PolyCInvAsptDefInter(nn.Module):
         # Input: (A, C, y, log_A, log_y, z_u, z_l)
 
         # Extract required inputs
-        # Native slicing grabs a contiguous 2D block with zero memory duplication overhead
         A_C = x[:, 0:2]  # Natively produces the perfect shape: (batch_size, 2)
 
-        # If you still need individual A, C, and y column vectors further down for your calculations:
+        # Individual A, C, and y column vectors:
         A_col = A_C[:, 0:1]  # Shape: (batch_size, 1)
         C_col = A_C[:, 1:2]  # Shape: (batch_size, 1)
-        y_col = x[:, 2:3]  # Shape: (batch_size, 1) (Cleaner replacement for x[:, 2].unsqueeze(-1))
+        y_col = x[:, 2:3]  # Shape: (batch_size, 1)
 
         # --- 1. Compute f1(A, y) ---
         aa1 = torch.exp(self.a1)
@@ -139,7 +132,6 @@ class PolyCInvAsptDefInter(nn.Module):
         f0 = 1.0 / (1.0 + sum_f0)
 
         # --- 3. Compute g2(A, C) (Learned) ---
-        # The output is linear, as specified, without exponentiation
         g2 = self.g2_net(A_C)
 
         # --- 4. Compute g1(A, C) and g0(A, C) (Defined) ---
@@ -156,8 +148,6 @@ class PolyCInvAsptDefInter(nn.Module):
 class PolyCInvAsptAdvInter(nn.Module):
     """
     Advanced Asymptotic neural network architecture: PolyCInvAsptAdvInter.
-
-    Difference from DefInter:
     - The MLP outputs a 3D vector: (g00, g11, g2).
     - g1 and g0 are computed using learned parameters g11 and g00 inside
       theoretical asymptotic structures.
@@ -222,12 +212,11 @@ class PolyCInvAsptAdvInter(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
 
         # Extraction
-        # Native slicing grabs a contiguous 2D block with zero memory duplication overhead
         A_C = x[:, 0:2]  # Natively produces the perfect shape: (batch_size, 2)
 
-        # If you still need individual A, C, and y column vectors further down for your calculations:
+        # Individual A, C, and y column vectors:
         A = A_C[:, 0:1]  # Shape: (batch_size, 1)
-        y = x[:, 2:3]  # Shape: (batch_size, 1) (Cleaner replacement for x[:, 2].unsqueeze(-1))
+        y = x[:, 2:3]  # Shape: (batch_size, 1)
 
         # 1. Compute Switching Functions f1 and f0
         # f1
@@ -308,7 +297,7 @@ class PolyACInvAsptAdvInter(nn.Module):
 
         # --- (g0, g1, g2) MLP Network ---
         # Input: (A, C) -> 2 dimensions
-        # Output: 3 dimensions (Linear output is activated in forward pass)
+        # Output: 3 dimensions
         self.g_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -332,12 +321,11 @@ class PolyACInvAsptAdvInter(nn.Module):
         """
 
         # Extract required inputs (only A, C, y are used in the core calculation)
-        # Native slicing grabs a contiguous 2D block with zero memory duplication overhead
         A_C = x[:, 0:2]  # Natively produces the perfect shape: (batch_size, 2)
 
-        # If you still need individual A, C, and y column vectors further down for your calculations:
+        # Individual A, C, and y column vectors:
         A = A_C[:, 0:1]  # Shape: (batch_size, 1)
-        y = x[:, 2:3]  # Shape: (batch_size, 1) (Cleaner replacement for x[:, 2].unsqueeze(-1))
+        y = x[:, 2:3]  # Shape: (batch_size, 1)
 
         # Robust clipping boundaries for ndtri (Phi^-1) input
         max_bound = torch.tensor(1.0, dtype=x.dtype, device=x.device) - self.epsilon_val
@@ -375,7 +363,7 @@ class PolyACInvAsptAdvInter(nn.Module):
         # Get the linear output (g00, g10, g20)
         g_linear_out = self.g_net(A_C)
 
-        # Apply the specified activations: g0 = sigmoid(g00), g1 = sigmoid(g10), g2 = g20
+        # Apply the activations: g0 = sigmoid(g00), g1 = sigmoid(g10), g2 = g20
         g0 = torch.sigmoid(g_linear_out[:, 0].unsqueeze(-1))
         g1 = torch.sigmoid(g_linear_out[:, 1].unsqueeze(-1))
         g2 = g_linear_out[:, 2].unsqueeze(-1)
@@ -425,7 +413,6 @@ class PolyACInvAsptDefInter(nn.Module):
             N_f (int): Number of terms in the f0 and f1 summations.
             N_g (int): Number of neurons in the hidden layers of the g_2-network.
             epsilon_val (float): Small constant for numerical stability (default 1e-18).
-            This is used when computing (1/c-1 + esp)^{-d} in f_0
         """
         super().__init__()
 
@@ -449,7 +436,6 @@ class PolyACInvAsptDefInter(nn.Module):
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
         # --- g2(A, C) MLP Network (Input: A, C) ---
-        # The output layer is linear, as specified by the user.
         self.g2_net = nn.Sequential(
             nn.Linear(2, N_g, dtype=DTYPE),
             nn.ReLU(),
@@ -486,13 +472,12 @@ class PolyACInvAsptDefInter(nn.Module):
         # Input: (A, C, y, log_A, log_y, z_u, z_l)
 
         # Extract required inputs
-        # Native slicing grabs a contiguous 2D block with zero memory duplication overhead
         A_C = x[:, 0:2]  # Natively produces the perfect shape: (batch_size, 2)
 
-        # If you still need individual A, C, and y column vectors further down for your calculations:
+        # Individual A, C, and y column vectors:
         A_col = A_C[:, 0:1]  # Shape: (batch_size, 1)
         C_col = A_C[:, 1:2]  # Shape: (batch_size, 1)
-        y_col = x[:, 2:3]  # Shape: (batch_size, 1) (Cleaner replacement for x[:, 2].unsqueeze(-1))
+        y_col = x[:, 2:3]  # Shape: (batch_size, 1)
 
 
         # --- 1. Compute f1(A, y) ---
@@ -524,7 +509,6 @@ class PolyACInvAsptDefInter(nn.Module):
         f0 = 1.0 / (1.0 + sum_f0)
 
         # --- 3. Compute g2(A, C) (Learned) ---
-        # The output is linear, as specified, without exponentiation
         g2 = self.g2_net(A_C)
 
         # --- 4. Compute g1(A, C) and g0(A, C) (Defined) ---
@@ -535,4 +519,4 @@ class PolyACInvAsptDefInter(nn.Module):
         # B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
         B_pred = f1 * g1 + f0 * g0 + (1.0 - f0 - f1) * g2
 
-        return B_pred  # Ensure final output type
+        return B_pred

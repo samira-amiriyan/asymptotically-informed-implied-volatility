@@ -10,7 +10,7 @@ import sys
 
 # --- PREAMBLE & DEVICE CONFIGURATION ---
 # Detect the best available hardware accelerator
-from Final_05_train_tools import *
+from train_tools import *
 # Enforce the system-wide default data type chosen for this platform
 torch.set_default_dtype(DTYPE)
 
@@ -18,13 +18,13 @@ print(f"--- Logic initialized on device: {device} using precision: {DTYPE} ---")
 
 
 # Import custom architectures and tools
-from F_260428_PolyAC import *
-from F_260512_Gauss import *
-from F_260513_PolyC import *
-from F_260519_Simple import *
-from F_260519_HardAC import *
-from F_260519_Aspt import *
-from yb_251030_plotting_functions import plot_loss_evolution
+from PolyAC import *
+from Gauss import *
+from PolyC import *
+from Simple import *
+from HardAC import *
+from Aspt import *
+from plotting_functions import plot_loss_evolution
 
 # --- MAIN EXECUTION BLOCK ---
 total_start_time = time.time()
@@ -33,6 +33,7 @@ if __name__ == '__main__':
     print("--- Neural Network Comparison for Implied Volatility Computation---")
 
     # --- EXPERIMENT CONFIGURATION ---
+    #FILE_PATH = "C:\\Users\\samir\\Dropbox\\Jan-2025-IV Asymptotics Folder\\Codes\\datasets\\dataset_AC_to_B_advanced_0_16_1000_0_7_1000.parquet"
     FILE_PATH = "datasets/dataset_AC_to_B_advanced_0_16_500_0_7_500.parquet"
     NUM_EXPERIMENTS = 6    # <-- Run the comparison this many times
     OUTPUT_DIR = "Results_yb"
@@ -73,10 +74,52 @@ if __name__ == '__main__':
     # defining a list whose elements are tuples of the form: (name,model class,parameter dictionary)
     models_to_run: list[tuple[str, Type[nn.Module], dict]] = [
         #("SimpleGen", SimpleGen, {"N": N_TEST}),
-        ("PolyACInvExpInter", PolyACInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
-        ("PolyACepsInvExpInter", PolyACepsInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
-        ("PolyACInvExpFree", PolyACInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
-        ("PolyACepsInvExpFree", PolyACepsInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("SimpleExp", SimpleExp, {"N": N_TEST}),
+        
+        #("PolyACInvExpInter", PolyACInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACepsInvExpInter", PolyACepsInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACInvExpFree", PolyACInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACepsInvExpFree", PolyACepsInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACInvGenInter", PolyACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACepsInvGenInter", PolyACepsInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACInvGenFree", PolyACInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACepsInvGenFree", PolyACepsInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACSigExpInter", PolyACSigExpInter, {"N_g": N_G_TEST}),
+        #("PolyACSigExpFree", PolyACSigExpFree, {"N_g": N_G_TEST}),
+        #("PolyACSigGenInter", PolyACSigGenInter, {"N_g": N_G_TEST}),
+        #("PolyACSigGenFree", PolyACSigGenFree, {"N_g": N_G_TEST}),
+        
+        #("PolyCInvExpInter", PolyCInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyCInvExpFree", PolyCInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyCInvGenInter", PolyCInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyCInvGenFree", PolyCInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyCSigExpInter", PolyCSigExpInter, {"N_g": N_G_TEST}),
+        #("PolyCSigExpFree", PolyCSigExpFree, {"N_g": N_G_TEST}),
+        #("PolyCSigGenInter", PolyCSigGenInter, {"N_g": N_G_TEST}),
+        #("PolyCSigGenFree", PolyCSigGenFree, {"N_g": N_G_TEST}),
+        
+        #("GaussACInvExpInter", GaussACInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACInvGenInter", GaussACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACInvExpFree", GaussACInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACInvGenFree", GaussACInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACepsInvExpInter", GaussACepsInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACepsInvExpFree", GaussACepsInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACepsInvGenInter", GaussACepsInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussACepsInvGenFree", GaussACepsInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussCInvExpInter", GaussCInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussCInvExpFree", GaussCInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussCInvGenInter", GaussCInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("GaussCInvGenFree", GaussCInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        
+        #("HardACInvGenInter", HardACInvGenInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("HardACInvExpInter", HardACInvExpInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("HardACInvExpFree", HardACInvExpFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("HardACInvGenFree", HardACInvGenFree, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        
+        #("PolyCInvAsptDefInter", PolyCInvAsptDefInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyCInvAsptAdvInter", PolyCInvAsptAdvInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACInvAsptAdvInter", PolyACInvAsptAdvInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
+        #("PolyACInvAsptDefInter", PolyACInvAsptDefInter, {"N_f": N_F_TEST, "N_g": N_G_TEST}),
     ]
 
     # --- DATA LOADING ---

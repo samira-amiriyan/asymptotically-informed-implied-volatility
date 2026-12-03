@@ -4,9 +4,21 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, Normalize
 import os
+
+import sys
+
+# Main project directory
+PROJECT_DIR = r"C:\Users\samir\Dropbox\Jan-2025-IV Asymptotics Folder\Codes"
+# Add project directory to Python's module search path
+if PROJECT_DIR not in sys.path:
+    sys.path.insert(0, PROJECT_DIR)
+# Set the working directory to the project folder
+os.chdir(PROJECT_DIR)
+
 from typing import Dict, List, Tuple, Optional, Any
 from datetime import datetime
 from scipy.optimize import brentq
+from py_lets_be_rational import normalised_implied_volatility_from_a_transformed_rational_guess
 
 # Import verified pipeline assets
 from Optimised_BS import C_ht, C_ht_default
@@ -35,6 +47,7 @@ class HeatmapConfigHouseholder:
             num_iters: int = 3,
             brent_max_iter: int = 100,  # Added maximum iterations configuration for Brent
             include_brent: bool = True,  # Flag to toggle Brent method heatmap
+            include_jackel: bool = True, # Flag to toggle Jackel method heatmap
             loss_type: str = "log_rel_err",  # "MSE", "MSRE", or "log_rel_err"
             c_ht_mode: str = "advanced",
             vmin: Optional[float] = None,
@@ -61,6 +74,7 @@ class HeatmapConfigHouseholder:
         self.num_iters: int = num_iters
         self.brent_max_iter: int = brent_max_iter
         self.include_brent: bool = include_brent
+        self.include_jackel: bool = include_jackel
 
         # Loss function type
         self.loss_type: str = loss_type
@@ -150,6 +164,30 @@ def run_brent_solver(A_flat: np.ndarray, C_flat: np.ndarray, cfg: HeatmapConfigH
 
     return B_brent
 
+
+def run_jackel_solver(A_flat: np.ndarray, C_flat: np.ndarray, cfg: HeatmapConfigHouseholder) -> np.ndarray:
+    """Compute implied volatility using Jaeckel's method."""
+    B_jackel = np.full_like(A_flat, np.nan, dtype=np.float64)
+
+    for i, (a, c) in enumerate(zip(A_flat, C_flat)):
+
+        beta = float(c * np.exp(-0.5 * a))
+        x = float(-a)
+
+        if not (np.isfinite(beta) and 0.0 < beta < np.exp(0.5 * x)):
+            continue
+
+        try:
+
+            b = normalised_implied_volatility_from_a_transformed_rational_guess(beta, x, 1)
+
+            if np.isfinite(b) and b > 0:
+                B_jackel[i] = b
+
+        except Exception:
+            continue
+
+    return B_jackel
 
 def compute_householder_loss(
         B_pred_initial: np.ndarray,
@@ -415,8 +453,20 @@ def main_householder(config: Optional[HeatmapConfigHouseholder] = None,
 
         brent_loss_image = np.full((config.n_B, config.n_A), np.nan, dtype=np.float64)
         brent_loss_image[valid_mask] = brent_losses
+    
+    # Step 3: Compute Jaeckel benchmark
 
-    # Step 3: Load NN structures
+    jackel_loss_image = None
+    if config.include_jackel:
+        print("\nRunning Jaeckel Let's Be Rational solver across grid...")
+        B_jackel_pred = run_jackel_solver(A_flat, C_flat, config)
+        print(f"Jaeckel valid predictions: "f"{np.count_nonzero(np.isfinite(B_jackel_pred))}"f"/{len(B_jackel_pred)}")
+        jackel_losses = compute_loss_metric(B_jackel_pred, B_flat, config.loss_type)
+        
+        jackel_loss_image = np.full((config.n_B, config.n_A), np.nan, dtype=np.float64)
+        jackel_loss_image[valid_mask] = jackel_losses
+        
+    # Step 4: Load NN structures
     models = load_all_models_householder(config, model_names)
     X_np = construct_NN_inputs_1to1(A_flat, C_flat, mode=config.c_ht_mode)
     X_torch = torch.tensor(X_np, dtype=DTYPE).to(device)
@@ -427,12 +477,17 @@ def main_householder(config: Optional[HeatmapConfigHouseholder] = None,
         with torch.no_grad():
             initial_predictions[name] = model(X_torch).squeeze().cpu().numpy().astype(np.float64)
 
-    # Step 4: Iterative evaluations loop
+    # Step 5: Iterative evaluations loop
     for num_iters in iterations_list:
         print(f"\nProcessing configuration for refinement depth: {num_iters}")
 
         # Using a Dict to preserve sorting layout order
         loss_images = {}
+        
+        # Jaeckel first
+        if jackel_loss_image is not None:
+            loss_images["Jaeckel Method"] = jackel_loss_image
+
 
         # Inject Brent as the outermost key to place it at the front (leftmost column)
         if brent_loss_image is not None:
@@ -469,6 +524,7 @@ if __name__ == '__main__':
         num_iters=2,
         brent_max_iter=50,  # Brent root convergence limits
         include_brent=True,  # Keeps Brent active at the start of the plotting maps
+        include_jackel=True, # Keeps Jackel active at the start of the plotting maps
         loss_type="log_rel_err",
         c_ht_mode="advanced",
         output_dir="Results_yb/heatmaps_householder",

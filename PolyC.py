@@ -4,18 +4,15 @@ import torch.nn as nn
 # --- PREAMBLE & DEVICE CONFIGURATION & GLOBAL NUMERICAL STABILITY CONSTANT---
 # The value of EPSILON is used by default to prevent division by zero or
 # issues with log operations on zero or near-zero inputs.
-#if torch.cuda.is_available():
- #   device = torch.device("cuda")
-  #  DTYPE = torch.float32  # Fast execution on NVIDIA
-   # NN_GLOBAL_EPSILON = 1e-7
-#else:
- #   device = torch.device("cpu")
-  #  DTYPE = torch.float64  # Maximum fallback precision on CPU
-   # NN_GLOBAL_EPSILON = 1e-18
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    DTYPE = torch.float32  # Fast execution on NVIDIA
+    NN_GLOBAL_EPSILON = 1e-7
+else:
+    device = torch.device("cpu")
+    DTYPE = torch.float64  # Maximum fallback precision on CPU
+    NN_GLOBAL_EPSILON = 1e-18
 
-device = torch.device("cpu")
-DTYPE = torch.float64
-NN_GLOBAL_EPSILON = 1e-18
 torch.set_default_dtype(DTYPE)
 
 class PolyCInvExpInter(nn.Module):
@@ -35,7 +32,6 @@ class PolyCInvExpInter(nn.Module):
             N_f (int): Number of terms in the sum for f0 and f1.
             N_g (int): Number of neurons in the hidden layers of the g-network.
             epsilon_val (float): Small constant for numerical stability (default 1e-18).
-            This is used when computing (1/c-1 + esp)^{-d} in f_0
         """
         super().__init__()
 
@@ -43,12 +39,12 @@ class PolyCInvExpInter(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f1(y) Free Parameters ---
         # aa_{1,i} = exp(a_{1,i}), dd_{1,i} = exp(d_{1,i})
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f0(y) Free Parameters ---
         # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i})
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -77,10 +73,10 @@ class PolyCInvExpInter(nn.Module):
             torch.Tensor: The predicted B value of shape (batch_size, 1).
         """
 
-        # Extract required inputs, unsqueeze(-1) for broadcasting
-        A = x[:, 0].unsqueeze(-1)  # A (for g-net input)
-        C = x[:, 1].unsqueeze(-1)  # C (for g-net input)
-        y = x[:, 2].unsqueeze(-1)  # y (for f-net input)
+        # Extract required inputs
+        A = x[:, 0].unsqueeze(-1)
+        C = x[:, 1].unsqueeze(-1)
+        y = x[:, 2].unsqueeze(-1)
 
         # --- 1. Compute f1(y) ---
         # aa_{1,i} = exp(a_{1,i}), dd_{1,i} = exp(d_{1,i}) (positive exponents)
@@ -98,12 +94,10 @@ class PolyCInvExpInter(nn.Module):
         f1 = 1.0 / (1.0 + f1_sum)  # Shape (B, 1)
 
         # --- 2. Compute f0(y) ---
-        # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i}) (negative exponents)
+        # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i})
         aa0 = torch.exp(self.a0).unsqueeze(0)  # Shape (1, N_f)
         dd0 = -torch.exp(self.d0).unsqueeze(0)  # Shape (1, N_f)
 
-        # Using epsilon_val is safer for numerically sensitive power calculations with negative exponents
-        # though the synthetic data ensures y > 0.
         y_pow_dd0 = torch.pow(y + self.epsilon_val, dd0)
 
         # f0_terms shape (B, N_f)
@@ -136,11 +130,11 @@ class PolyCInvExpInter(nn.Module):
 
 class PolyCInvExpFree(nn.Module):
     """
-    Architecture using Inverse Exponential terms (1 / (1 + sum(aa * y**dd)))
-    for f0 and f1, which depend only on y.
+    Asymptotic neural network architecture:
+    It combines non-linear C polynomial-exponential terms (f0, f1) with an exponentiated standard MLP (g0, g1, g2).
 
-    Input: (A, C, y, log_A, log_y)
-    Output: B = f1*g1 - f0*g0 + g2
+    Input: (A, C, y, log_A, log_y) (others ignored)
+    Output: B = f1*g1 + f0*g0 + g2
     """
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
@@ -159,12 +153,12 @@ class PolyCInvExpFree(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f1(y) Free Parameters  ---
         # aa_{1,i} = exp(a_{1,i}), dd_{1,i} = exp(d_{1,i})
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f0(y) Free Parameters  ---
         # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i})
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -193,7 +187,7 @@ class PolyCInvExpFree(nn.Module):
             torch.Tensor: The predicted B value of shape (batch_size, 1).
         """
 
-        # Extract required inputs, unsqueeze(-1) for broadcasting
+        # Extract required inputs
         A = x[:, 0].unsqueeze(-1)  # A (for g-net input)
         C = x[:, 1].unsqueeze(-1)  # C (for g-net input)
         y = x[:, 2].unsqueeze(-1)  # y (for f-net input)
@@ -218,8 +212,6 @@ class PolyCInvExpFree(nn.Module):
         aa0 = torch.exp(self.a0).unsqueeze(0)  # Shape (1, N_f)
         dd0 = -torch.exp(self.d0).unsqueeze(0)  # Shape (1, N_f)
 
-        # Using epsilon_val is safer for numerically sensitive power calculations with negative exponents
-        # though the synthetic data ensures y > 0.
         y_pow_dd0 = torch.pow(y + self.epsilon_val, dd0)
 
         # f0_terms shape (B, N_f)
@@ -252,16 +244,16 @@ class PolyCInvExpFree(nn.Module):
 
 class PolyCInvGenInter(nn.Module):
     """
-    Architecture using Inverse Exponential terms (1 / (1 + sum(aa * y**dd)))
-    for f0 and f1, which depend only on y.
+    Asymptotic neural network architecture:
+    It combines non-linear C polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
-    Input: (A, C, y, log_A, log_y)
+    Input: (A, C, y, log_A, log_y) (others ignored)
     Output: B = f1*g1 + f0*g0 + (1 - f0 - f1)*g2
     """
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyCInvExpInter model.
+        Initializes the PolyCInvGenInter model.
 
         Args:
             N_f (int): Number of terms in the sum for f0 and f1.
@@ -274,12 +266,12 @@ class PolyCInvGenInter(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f1(y) Free Parameters ---
         # aa_{1,i} = exp(a_{1,i}), dd_{1,i} = exp(d_{1,i})
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f0(y) Free Parameters ---
         # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i})
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -308,7 +300,7 @@ class PolyCInvGenInter(nn.Module):
             torch.Tensor: The predicted B value of shape (batch_size, 1).
         """
 
-        # Extract required inputs, unsqueeze(-1) for broadcasting
+        # Extract required inputs
         A = x[:, 0].unsqueeze(-1)  # A (for g-net input)
         C = x[:, 1].unsqueeze(-1)  # C (for g-net input)
         y = x[:, 2].unsqueeze(-1)  # y (for f-net input)
@@ -333,8 +325,6 @@ class PolyCInvGenInter(nn.Module):
         aa0 = torch.exp(self.a0).unsqueeze(0)  # Shape (1, N_f)
         dd0 = -torch.exp(self.d0).unsqueeze(0)  # Shape (1, N_f)
 
-        # Using epsilon_val is safer for numerically sensitive power calculations with negative exponents
-        # though the synthetic data ensures y > 0.
         y_pow_dd0 = torch.pow(y + self.epsilon_val, dd0)
 
         # f0_terms shape (B, N_f)
@@ -364,16 +354,16 @@ class PolyCInvGenInter(nn.Module):
 
 class PolyCInvGenFree(nn.Module):
     """
-    Architecture using Inverse Exponential terms (1 / (1 + sum(aa * y**dd)))
-    for f0 and f1, which depend only on y.
+    Asymptotic neural network architecture:
+    It combines non-linear C polynomial-exponential terms (f0, f1) with a standard MLP (g0, g1, g2).
 
-    Input: (A, C, y, log_A, log_y)
+    Input: (A, C, y, log_A, log_y) (others ignored)
     Output: B = f1*g1 + f0*g0 + g2
     """
 
     def __init__(self, N_f: int, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyCInvExpInter model.
+        Initializes the PolyCInvGenFree model.
 
         Args:
             N_f (int): Number of terms in the sum for f0 and f1.
@@ -386,12 +376,12 @@ class PolyCInvGenFree(nn.Module):
         self.N_g = N_g
         self.register_buffer('epsilon_val', torch.tensor(epsilon_val, dtype=DTYPE))
 
-        # --- f1(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f1(y) Free Parameters ---
         # aa_{1,i} = exp(a_{1,i}), dd_{1,i} = exp(d_{1,i})
         self.a1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d1 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
 
-        # --- f0(y) Free Parameters (N_f terms, 2*N_f total) ---
+        # --- f0(y) Free Parameters ---
         # aa_{0,i} = exp(a_{0,i}), dd_{0,i} = -exp(d_{0,i})
         self.a0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
         self.d0 = nn.Parameter(torch.randn(N_f, dtype=DTYPE) * 0.1)
@@ -420,7 +410,7 @@ class PolyCInvGenFree(nn.Module):
             torch.Tensor: The predicted B value of shape (batch_size, 1).
         """
 
-        # Extract required inputs, unsqueeze(-1) for broadcasting
+        # Extract required inputs
         A = x[:, 0].unsqueeze(-1)  # A (for g-net input)
         C = x[:, 1].unsqueeze(-1)  # C (for g-net input)
         y = x[:, 2].unsqueeze(-1)  # y (for f-net input)
@@ -445,8 +435,6 @@ class PolyCInvGenFree(nn.Module):
         aa0 = torch.exp(self.a0).unsqueeze(0)  # Shape (1, N_f)
         dd0 = -torch.exp(self.d0).unsqueeze(0)  # Shape (1, N_f)
 
-        # Using epsilon_val is safer for numerically sensitive power calculations with negative exponents
-        # though the synthetic data ensures y > 0.
         y_pow_dd0 = torch.pow(y + self.epsilon_val, dd0)
 
         # f0_terms shape (B, N_f)
@@ -583,7 +571,7 @@ class PolyCSigExpFree(nn.Module):
 
     def __init__(self, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyCSigExpInter model.
+        Initializes the PolyCSigExpFree model.
 
         Args:
             N_g (int): Number of neurons in the hidden layers of the g-network.
@@ -681,7 +669,7 @@ class PolyCSigGenInter(nn.Module):
 
     def __init__(self, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyCSigExpInter model.
+        Initializes the PolyCSigGenInter model.
 
         Args:
             N_g (int): Number of neurons in the hidden layers of the g-network.
@@ -776,7 +764,7 @@ class PolyCSigGenFree(nn.Module):
 
     def __init__(self, N_g: int, epsilon_val: float = NN_GLOBAL_EPSILON):
         """
-        Initializes the PolyCSigExpInter model.
+        Initializes the PolyCSigGenFree model.
 
         Args:
             N_g (int): Number of neurons in the hidden layers of the g-network.

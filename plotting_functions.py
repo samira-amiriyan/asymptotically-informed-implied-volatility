@@ -95,13 +95,13 @@ def plot_iv_guess_comparison(
     y_min, y_max = ax.get_ylim()
     x_min, x_max = ax.get_xlim()
 
-    # e) Area between C=0 and C=C_l (Lower boundary region)
+    # Area between C=0 and C=C_l (Lower boundary region)
     ax.axvspan(0, C_l, facecolor='lightblue', alpha=0.5)
 
-    # f) Area between C=C_u and C=1 (Upper boundary region)
+    # Area between C=C_u and C=1 (Upper boundary region)
     ax.axvspan(C_u, 1, facecolor='lightcoral', alpha=0.5)
 
-    # g) Area between C=C_l and C=C_u (Interior region)
+    # Area between C=C_l and C=C_u (Interior region)
     ax.axvspan(C_l, C_u, facecolor='lightgreen', alpha=0.5)
 
     # 1. Plot the True Inverse Map (Solid Line)
@@ -114,19 +114,18 @@ def plot_iv_guess_comparison(
         # We plot C_values (x-axis) vs B_pred (y-axis)
         ax.plot(C_values, B_pred, '--', linewidth=2, label=f'Model: {model_name}')
 
-    # --- Boundary Visualizations (a, b, c, d) ---
+    # --- Boundary Visualizations ---
 
     # B_l and B_u line segment endpoints on the true map (C_l, B_l) and (C_u, B_u)
     # NOTE: Since the true map B_values are sampled, we find the closest points
 
     # Assuming C_l, C_u, B_l_point, B_u_point are calculated externally
 
-    # c) Vertical dotted lines from x-axis (C_l and C_u) to true map
+    # Vertical dotted lines from x-axis (C_l and C_u) to true map
     ax.plot([C_l, C_l], [y_min, B_l_point], ':', color='gray', linewidth=1, zorder=3)
     ax.plot([C_u, C_u], [y_min, B_u_point], ':', color='gray', linewidth=1, zorder=3)
 
-    # d) Horizontal dotted lines from y-axis (B_l and B_u) to true map
-    # Note: x_min is 0.
+    # Horizontal dotted lines from y-axis (B_l and B_u) to true map
     ax.plot([x_min, C_l], [B_l_point, B_l_point], ':', color='gray', linewidth=1, zorder=3)
     ax.plot([x_min, C_u], [B_u_point, B_u_point], ':', color='gray', linewidth=1, zorder=3)
 
